@@ -1,0 +1,366 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #063a5e;
+  font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ocean-bg {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #052f4f url("../../assets/ocean-poster.png") center / cover no-repeat;
+}
+
+.ocean-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  will-change: opacity;
+}
+
+.ocean-video.visible {
+  opacity: 1;
+}
+
+/* 视频无法解码时回退到首帧海面，避免黑屏 */
+.ocean-bg.video-failed .ocean-video {
+  display: none;
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(1, 26, 46, 0.16) 0%, rgba(1, 26, 46, 0) 32%, rgba(1, 22, 40, 0.34) 100%),
+    radial-gradient(120% 90% at 50% 105%, rgba(0, 20, 40, 0.5), transparent 58%);
+}
+
+/* ------------------------------ 大肥鱼 ------------------------------ */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 12vh;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.bubble {
+  position: relative;
+  z-index: 6;
+  margin-bottom: 6px;
+  padding: 0.34em 1.05em 0.4em;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0b3d66;
+  font-weight: 900;
+  font-size: clamp(30px, 4.6vw, 74px);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow:
+    0 14px 40px rgba(0, 22, 44, 0.35),
+    0 0 0 6px rgba(255, 255, 255, 0.28),
+    inset 0 -6px 0 rgba(11, 61, 102, 0.08);
+  animation: bubbleIn 1.6s ease 2.6s both;
+}
+
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -20px;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 20px solid transparent;
+  border-right: 20px solid transparent;
+  border-top: 24px solid #ffffff;
+  filter: drop-shadow(0 8px 6px rgba(0, 22, 44, 0.2));
+}
+
+.bubble-text {
+  display: inline-block;
+  background: linear-gradient(180deg, #0b4f86 0%, #063a63 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.fish-wrap {
+  position: relative;
+  height: min(52vh, 44vw);
+  aspect-ratio: 3 / 4;
+  animation: fishRise 2.4s cubic-bezier(0.22, 0.8, 0.28, 1) 1.9s both;
+  will-change: transform, opacity;
+}
+
+.fish {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  animation: fishFloat 3.6s ease-in-out 4.5s infinite;
+  transform-origin: 50% 60%;
+  will-change: transform;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 漂浮小泡泡 */
+.float-bubble {
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.12) 55%);
+  opacity: 0;
+  pointer-events: none;
+  animation: bubbleRise 4.4s ease-in infinite;
+}
+
+.b1 { width: 26px; height: 26px; left: 12%; top: 62%; animation-delay: 4.0s; }
+.b2 { width: 16px; height: 16px; left: 22%; top: 52%; animation-delay: 4.7s; }
+.b3 { width: 34px; height: 34px; right: 10%; top: 58%; animation-delay: 4.2s; }
+.b4 { width: 20px; height: 20px; right: 20%; top: 74%; animation-delay: 5.2s; }
+.b5 { width: 12px; height: 12px; left: 44%; top: 30%; animation-delay: 5.0s; }
+
+/* ------------------------------ 操作按钮 ------------------------------ */
+
+.actions {
+  position: fixed;
+  left: 50%;
+  bottom: 9vh;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  animation: fadeUpCentered 1.2s ease 3.5s both;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 168px;
+  padding: 16px 32px;
+  border: none;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: clamp(16px, 1.6vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.btn:active {
+  transform: scale(0.96);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn-icon {
+  font-size: 1.15em;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
+}
+
+.btn.primary {
+  color: #5a3200;
+  background: linear-gradient(180deg, #ffe08a 0%, #ffc145 55%, #ffad2e 100%);
+  box-shadow:
+    0 12px 28px rgba(255, 170, 40, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -4px 0 rgba(190, 110, 0, 0.35);
+}
+
+.btn.primary:hover {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow:
+    0 18px 36px rgba(255, 170, 40, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -4px 0 rgba(190, 110, 0, 0.35);
+}
+
+.btn.secondary {
+  color: #ffffff;
+  background: linear-gradient(180deg, rgba(4, 34, 58, 0.62), rgba(4, 28, 50, 0.52));
+  border: 2px solid rgba(255, 255, 255, 0.58);
+  box-shadow: 0 10px 26px rgba(0, 30, 60, 0.3);
+}
+
+.btn.secondary:hover {
+  transform: translateY(-3px);
+  background: linear-gradient(180deg, rgba(4, 34, 58, 0.78), rgba(4, 28, 50, 0.68));
+}
+
+.btn.ghost {
+  color: rgba(255, 255, 255, 0.95);
+  background: rgba(4, 34, 58, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  min-width: 120px;
+}
+
+.btn.ghost:hover {
+  transform: translateY(-3px);
+  background: rgba(4, 34, 58, 0.72);
+}
+
+.snooze-group {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 999px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 10px 26px rgba(0, 30, 60, 0.3);
+  background: rgba(4, 34, 58, 0.55);
+}
+
+.snooze-group select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: clamp(14px, 1.3vw, 18px);
+  font-weight: 700;
+  padding: 0 14px 0 22px;
+  cursor: pointer;
+}
+
+.snooze-group select option {
+  color: #063a63;
+  background: #ffffff;
+}
+
+.snooze-group .btn.secondary {
+  border: none;
+  border-left: 2px solid rgba(255, 255, 255, 0.32);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.08);
+  min-width: 130px;
+}
+
+.snooze-group .btn.secondary:hover {
+  transform: none;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.hint {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 3vh;
+  z-index: 15;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  text-shadow: 0 1px 8px rgba(0, 20, 40, 0.9);
+  animation: fadeUp 1.2s ease 4.2s both;
+}
+
+/* ------------------------------ 动画 ------------------------------ */
+
+@keyframes fishRise {
+  0% {
+    transform: translateY(90px) scale(0.82);
+    opacity: 0;
+  }
+  60% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fishFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.2deg);
+  }
+  50% {
+    transform: translateY(-16px) rotate(1.2deg);
+  }
+}
+
+@keyframes bubbleIn {
+  0% {
+    transform: translateY(16px) scale(0.94);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bubbleRise {
+  0% {
+    transform: translateY(50px) translateX(0) scale(0.5);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(-280px) translateX(18px) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeUp {
+  0% {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeUpCentered {
+  0% {
+    transform: translate(-50%, 26px);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}

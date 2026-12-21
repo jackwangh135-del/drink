@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>少爷请喝水 - 设置</title>
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="hero">
+      <img class="hero-icon" src="../../assets/tray-64.png" alt="图标" />
+      <div class="hero-text">
+        <h1>少爷请喝水</h1>
+        <p>到点了，整片海浪 + 大肥鱼喊你喝水</p>
+      </div>
+      <span class="badge" id="pausedBadge" hidden>已暂停</span>
+    </header>
+
+    <section class="card stats-card">
+      <div class="stats-head">
+        <div>
+          <div class="label">今日饮水</div>
+          <div class="today"><span id="todayCount">0</span><span class="unit"> / <span id="dailyGoal">8</span> 次</span></div>
+        </div>
+        <div class="goal-ring">
+          <svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true">
+            <circle cx="60" cy="60" r="50" class="ring-bg" />
+            <circle cx="60" cy="60" r="50" class="ring-fg" id="goalRing" />
+          </svg>
+          <span class="ring-label" id="ringLabel">0%</span>
+        </div>
+      </div>
+      <div class="chart" id="chart"></div>
+      <div class="chart-caption">最近 7 天饮水次数</div>
+    </section>
+
+    <section class="card">
+      <h2>提醒设置</h2>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">提醒间隔</div>
+          <div class="row-desc">每隔多久提醒一次喝水（5–240 分钟）</div>
+        </div>
+        <div class="row-control">
+          <input type="number" id="intervalMinutes" min="5" max="240" step="1" /> <span class="suffix">分钟</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">最长展示时间</div>
+          <div class="row-desc">提醒画面最多停留多久（5–300 秒）</div>
+        </div>
+        <div class="row-control">
+          <input type="number" id="maxDisplaySeconds" min="5" max="300" step="1" /> <span class="suffix">秒</span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">稍后提醒默认时长</div>
+          <div class="row-desc">点击"稍后提醒"时的默认选项</div>
+        </div>
+        <div class="row-control">
+          <select id="snoozeMinutes">
+            <option value="5">5 分钟</option>
+            <option value="10">10 分钟</option>
+            <option value="15">15 分钟</option>
+            <option value="30">30 分钟</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">每日目标</div>
+          <div class="row-desc">每天想喝几次水</div>
+        </div>
+        <div class="row-control">
+          <input type="number" id="dailyGoalInput" min="1" max="30" step="1" /> <span class="suffix">次</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>声音</h2>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">海浪声 + 语音提醒</div>
+          <div class="row-desc">播放海浪环境音，并让大肥鱼说出"少爷请喝水"</div>
+        </div>
+        <div class="row-control">
+          <label class="switch">
+            <input type="checkbox" id="sound" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="row" id="volumeRow">
+        <div class="row-info">
+          <div class="row-title">音量</div>
+          <div class="row-desc">环境音与语音的音量</div>
+        </div>
+        <div class="row-control">
+          <input type="range" id="volume" min="0" max="100" step="1" />
+          <span class="suffix" id="volumeText">80%</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>免打扰时段</h2>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">开启免打扰</div>
+          <div class="row-desc">该时段内不弹出提醒，结束后恢复</div>
+        </div>
+        <div class="row-control">
+          <label class="switch">
+            <input type="checkbox" id="dndEnabled" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="row" id="dndRow">
+        <div class="row-info">
+          <div class="row-title">休息时间</div>
+          <div class="row-desc">支持跨零点，例如 22:00 – 08:00</div>
+        </div>
+        <div class="row-control time-range">
+          <input type="time" id="dndStart" /> <span class="suffix">到</span> <input type="time" id="dndEnd" />
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>其它</h2>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">多显示器显示</div>
+          <div class="row-desc">提醒时在哪些屏幕上铺满海浪</div>
+        </div>
+        <div class="row-control radio-group">
+          <label><input type="radio" name="multiMonitor" value="primary" /> 主屏</label>
+          <label><input type="radio" name="multiMonitor" value="all" /> 所有屏幕</label>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-info">
+          <div class="row-title">开机自启</div>
+          <div class="row-desc">开机后自动在系统托盘运行</div>
+        </div>
+        <div class="row-control">
+          <label class="switch">
+            <input type="checkbox" id="autoLaunch" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <button class="btn ghost" id="testBtn" type="button">立即预览</button>
+      <button class="btn ghost" id="resetBtn" type="button">恢复默认</button>
+      <button class="btn primary" id="saveBtn" type="button">保存设置</button>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="settings.js"></script>
+</body>
+</html>

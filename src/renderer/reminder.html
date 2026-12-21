@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>少爷请喝水</title>
+  <link rel="stylesheet" href="reminder.css" />
+</head>
+<body>
+  <div class="ocean-bg" aria-hidden="true">
+    <video class="ocean-video" id="oceanA" muted playsinline preload="auto">
+      <source src="../../assets/ocean-waves.mp4" type="video/mp4" />
+    </video>
+  </div>
+
+  <div class="vignette"></div>
+
+  <main class="stage">
+    <div class="bubble" id="bubble">
+      <span class="bubble-text">少爷请喝水</span>
+    </div>
+
+    <div class="fish-wrap" id="fishWrap">
+      <img class="fish" src="../../assets/whale-maid.png" alt="大肥鱼" draggable="false" />
+
+      <!-- 周围小泡泡 -->
+      <span class="float-bubble b1"></span>
+      <span class="float-bubble b2"></span>
+      <span class="float-bubble b3"></span>
+      <span class="float-bubble b4"></span>
+      <span class="float-bubble b5"></span>
+    </div>
+  </main>
+
+  <section class="actions" id="actions">
+    <button class="btn primary" id="drinkBtn" type="button">
+      <span class="btn-icon">💧</span> 喝过了
+    </button>
+
+    <div class="snooze-group">
+      <select id="snoozeSelect" aria-label="稍后提醒时长">
+        <option value="5">5 分钟</option>
+        <option value="10">10 分钟</option>
+        <option value="15">15 分钟</option>
+        <option value="30">30 分钟</option>
+      </select>
+      <button class="btn secondary" id="snoozeBtn" type="button">稍后提醒</button>
+    </div>
+
+    <button class="btn ghost" id="closeBtn" type="button">先不喝</button>
+  </section>
+
+  <div class="hint">按 Enter 喝过了 · 按 Esc 关闭本次提醒</div>
+
+  <script src="reminder.js"></script>
+</body>
+</html>

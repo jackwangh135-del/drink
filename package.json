@@ -1,0 +1,45 @@
+{
+  "name": "drink-water-reminder",
+  "version": "1.0.0",
+  "description": "少爷请喝水 - 全屏海浪大肥鱼喝水提醒",
+  "main": "src/main/main.js",
+  "author": "drink",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "pack:win": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  },
+  "build": {
+    "appId": "com.drink.waterreminder",
+    "productName": "少爷请喝水",
+    "artifactName": "少爷请喝水-${version}-portable.${ext}",
+    "asar": false,
+    "compression": "maximum",
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "electronVersion": "45.8.2",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "build/icon.png",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "portable"
+      ]
+    }
+  }
+}

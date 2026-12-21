@@ -1,0 +1,14 @@
+# 依赖与运行时数据
+node_modules/
+data/
+dist/
+
+# 日志与临时构建产物
+*.log
+.nsis-test/
+_build-via-explorer.bat
+explorer-build.*
+
+# 系统文件
+.DS_Store
+Thumbs.db
