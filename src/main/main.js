@@ -31,6 +31,10 @@ const PRELOAD = path.join(__dirname, '..', 'preload', 'preload.js');
 
 let tray = null;
 let settingsWindow = null;
+let panelWindow = null;
+let panelReady = false;
+let panelMoveTimer = null;
+let panelIgnoreMoveUntil = 0;
 let reminderWindows = [];
 let reminderActive = false;
 let reminderClosing = false;
@@ -43,6 +47,10 @@ let tickCounter = 0;
 const MINUTE = 60 * 1000;
 const REMINDER_FADE_IN_MS = 1100;
 const REMINDER_FADE_OUT_MS = 600;
+const PANEL_WIDTH = 352;
+const PANEL_HEIGHT = 174;
+const PANEL_MARGIN = 24;
+const PANEL_SAVE_DELAY_MS = 350;
 
 /* ------------------------------------------------------------------ */
 /* 工具函数                                                            */
@@ -81,12 +89,13 @@ function inDnd(now, cfg) {
   return cur >= start || cur < end;
 }
 
-/** DND 结束时刻（严格大于 now 的下一次结束时间） */
+/** DND 结束时刻（严格大于 now 的下一次结束时间；now 可为 Date 或毫秒时间戳） */
 function dndEndTime(now, cfg) {
   const end = parseHM(cfg.dndEnd, 8 * 60);
-  const d = new Date(now);
+  const base = now instanceof Date ? now : new Date(now);
+  const d = new Date(base.getTime());
   d.setHours(Math.floor(end / 60), end % 60, 0, 0);
-  if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
+  if (d.getTime() <= base.getTime()) d.setDate(d.getDate() + 1);
   return d.getTime();
 }
 
@@ -110,7 +119,11 @@ function sanitizeConfig(input) {
     multiMonitor: c.multiMonitor === 'all' ? 'all' : 'primary',
     autoLaunch: !!c.autoLaunch,
     dailyGoal: clampNumber(c.dailyGoal, 1, 30, cur.dailyGoal),
-    snoozeMinutes: clampNumber(c.snoozeMinutes, 1, 60, cur.snoozeMinutes)
+    snoozeMinutes: clampNumber(c.snoozeMinutes, 1, 60, cur.snoozeMinutes),
+    panelVisible: !!c.panelVisible,
+    panelAlwaysOnTop: !!c.panelAlwaysOnTop,
+    panelX: Number.isFinite(c.panelX) ? Math.round(c.panelX) : null,
+    panelY: Number.isFinite(c.panelY) ? Math.round(c.panelY) : null
   };
 }
 
@@ -143,6 +156,10 @@ function updateTray() {
 
   const menu = Menu.buildFromTemplate([
     { label: '打开设置', click: openSettingsWindow },
+    {
+      label: cfg.panelVisible ? '隐藏悬浮面板' : '显示悬浮面板',
+      click: togglePanelVisibility
+    },
     {
       label: paused ? '恢复提醒' : '暂停提醒 1 小时',
       click: togglePause
@@ -180,6 +197,251 @@ function togglePause() {
     db.setState({ pausedUntil: until, nextRemindAt: until + cfg.intervalMinutes * MINUTE });
   }
   updateTray();
+  pushPanelState();
+}
+
+/* ------------------------------------------------------------------ */
+/* 桌面悬浮面板                                                        */
+/* ------------------------------------------------------------------ */
+
+function buildPanelState() {
+  const cfg = db.getConfig();
+  const st = db.getState();
+  const stats = db.getStats();
+  const now = Date.now();
+  const paused = !!(st.pausedUntil && st.pausedUntil > now);
+  const dnd = !paused && inDnd(new Date(now), cfg);
+  return {
+    now,
+    todayCount: stats.todayCount,
+    dailyGoal: stats.dailyGoal,
+    nextRemindAt: st.nextRemindAt,
+    pausedUntil: paused ? st.pausedUntil : null,
+    isPaused: paused,
+    dnd,
+    dndEnd: dnd ? dndEndTime(now, cfg) : null,
+    reminderActive
+  };
+}
+
+function pushPanelState() {
+  if (!panelWindow || panelWindow.isDestroyed() || !panelReady) return;
+  try {
+    panelWindow.webContents.send('panel:state', buildPanelState());
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+function defaultPanelPosition() {
+  const wa = screen.getPrimaryDisplay().workArea;
+  return {
+    x: Math.round(wa.x + wa.width - PANEL_WIDTH - PANEL_MARGIN),
+    y: Math.round(wa.y + PANEL_MARGIN)
+  };
+}
+
+function clampPanelPosition(x, y) {
+  const displays = screen.getAllDisplays();
+  let best = null;
+  let bestArea = 0;
+  for (const d of displays) {
+    const wa = d.workArea;
+    const ix = Math.min(x + PANEL_WIDTH, wa.x + wa.width) - Math.max(x, wa.x);
+    const iy = Math.min(y + PANEL_HEIGHT, wa.y + wa.height) - Math.max(y, wa.y);
+    const area = Math.max(0, ix) * Math.max(0, iy);
+    if (area > bestArea) {
+      bestArea = area;
+      best = wa;
+    }
+  }
+  if (!best || bestArea < 64) return defaultPanelPosition();
+  const nx = Math.min(best.x + best.width - PANEL_WIDTH, Math.max(best.x, x));
+  const ny = Math.min(best.y + best.height - PANEL_HEIGHT, Math.max(best.y, y));
+  return { x: Math.round(nx), y: Math.round(ny) };
+}
+
+function resolvePanelPosition() {
+  const cfg = db.getConfig();
+  if (Number.isFinite(cfg.panelX) && Number.isFinite(cfg.panelY)) {
+    return clampPanelPosition(cfg.panelX, cfg.panelY);
+  }
+  return defaultPanelPosition();
+}
+
+function savePanelPosition(x, y) {
+  const cfg = db.getConfig();
+  const px = Math.round(x);
+  const py = Math.round(y);
+  if (cfg.panelX === px && cfg.panelY === py) return;
+  db.setConfig({ ...cfg, panelX: px, panelY: py });
+}
+
+function setPanelBounds(x, y) {
+  if (!panelWindow || panelWindow.isDestroyed()) return;
+  // 程序性移动不写入配置，避免覆盖用户拖动的最终位置
+  panelIgnoreMoveUntil = Date.now() + 350;
+  panelWindow.setBounds(
+    { x: Math.round(x), y: Math.round(y), width: PANEL_WIDTH, height: PANEL_HEIGHT },
+    false
+  );
+}
+
+function schedulePanelPositionSave() {
+  if (Date.now() < panelIgnoreMoveUntil) return;
+  if (panelMoveTimer) clearTimeout(panelMoveTimer);
+  panelMoveTimer = setTimeout(() => {
+    panelMoveTimer = null;
+    if (!panelWindow || panelWindow.isDestroyed()) return;
+    const b = panelWindow.getBounds();
+    savePanelPosition(b.x, b.y);
+  }, PANEL_SAVE_DELAY_MS);
+}
+
+function createPanelWindow() {
+  if (panelWindow && !panelWindow.isDestroyed()) return panelWindow;
+  const cfg = db.getConfig();
+  const pos = resolvePanelPosition();
+  const win = new BrowserWindow({
+    x: pos.x,
+    y: pos.y,
+    width: PANEL_WIDTH,
+    height: PANEL_HEIGHT,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    movable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: !!cfg.panelAlwaysOnTop,
+    skipTaskbar: true,
+    focusable: false,
+    hasShadow: false,
+    show: false,
+    title: '少爷请喝水 - 悬浮面板',
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false
+    }
+  });
+
+  panelWindow = win;
+  panelReady = false;
+  win.setMenuBarVisibility(false);
+  try {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  } catch (e) {
+    /* 非必要能力，失败忽略 */
+  }
+  try {
+    win.setAlwaysOnTop(!!cfg.panelAlwaysOnTop);
+  } catch (e) {
+    /* ignore */
+  }
+
+  win.loadFile(path.join(RENDERER, 'panel.html'));
+
+  let shown = false;
+  const reveal = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
+    if (!db.getConfig().panelVisible) return;
+    const p = resolvePanelPosition();
+    setPanelBounds(p.x, p.y);
+    win.setAlwaysOnTop(!!db.getConfig().panelAlwaysOnTop);
+    win.showInactive();
+  };
+  win.once('ready-to-show', reveal);
+  // 兜底：某些显卡/虚拟显示器环境下 ready-to-show 可能不会触发
+  setTimeout(() => {
+    if (!shown && !win.isDestroyed()) reveal();
+  }, 1000);
+
+  win.webContents.on('did-finish-load', () => {
+    panelReady = true;
+    pushPanelState();
+  });
+
+  win.on('move', schedulePanelPositionSave);
+  win.on('closed', () => {
+    if (panelMoveTimer) {
+      clearTimeout(panelMoveTimer);
+      panelMoveTimer = null;
+    }
+    if (panelWindow === win) {
+      panelWindow = null;
+      panelReady = false;
+    }
+  });
+
+  return win;
+}
+
+function destroyPanelWindow() {
+  if (panelMoveTimer) {
+    clearTimeout(panelMoveTimer);
+    panelMoveTimer = null;
+  }
+  if (panelWindow && !panelWindow.isDestroyed()) {
+    panelWindow.destroy();
+  }
+}
+
+function applyPanelAlwaysOnTop(flag) {
+  if (panelWindow && !panelWindow.isDestroyed()) {
+    try {
+      panelWindow.setAlwaysOnTop(!!flag);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+}
+
+function applyPanelVisibility(visible) {
+  if (!visible) {
+    destroyPanelWindow();
+    return;
+  }
+  if (!panelWindow || panelWindow.isDestroyed()) {
+    createPanelWindow();
+    return;
+  }
+  const p = resolvePanelPosition();
+  setPanelBounds(p.x, p.y);
+  applyPanelAlwaysOnTop(db.getConfig().panelAlwaysOnTop);
+  if (!panelWindow.isVisible()) panelWindow.showInactive();
+  pushPanelState();
+}
+
+function resetPanelPosition() {
+  const p = defaultPanelPosition();
+  savePanelPosition(p.x, p.y);
+  if (panelWindow && !panelWindow.isDestroyed()) {
+    setPanelBounds(p.x, p.y);
+  }
+  pushPanelState();
+}
+
+function repositionPanelForDisplays() {
+  if (!panelWindow || panelWindow.isDestroyed()) return;
+  const b = panelWindow.getBounds();
+  const p = clampPanelPosition(b.x, b.y);
+  if (p.x !== b.x || p.y !== b.y) setPanelBounds(p.x, p.y);
+  savePanelPosition(p.x, p.y);
+  pushPanelState();
+}
+
+function togglePanelVisibility() {
+  const cfg = db.getConfig();
+  const saved = db.setConfig({ ...cfg, panelVisible: !cfg.panelVisible });
+  applyPanelVisibility(saved.panelVisible);
+  updateTray();
+  broadcastConfig();
+  pushPanelState();
 }
 
 /* ------------------------------------------------------------------ */
@@ -339,6 +601,7 @@ function triggerReminder(force = false) {
   if (!force && inDnd(now, cfg)) {
     db.setState({ nextRemindAt: dndEndTime(now.getTime(), cfg) });
     updateTray();
+    pushPanelState();
     return false;
   }
 
@@ -346,6 +609,7 @@ function triggerReminder(force = false) {
   reminderClosing = false;
   closingByUs = false;
   updateTray();
+  pushPanelState();
 
   const all = screen.getAllDisplays();
   const primary = screen.getPrimaryDisplay();
@@ -387,6 +651,7 @@ function finishReminder(action, snoozeMinutes) {
     db.setState({ nextRemindAt: now + cfg.intervalMinutes * MINUTE });
   }
   updateTray();
+  pushPanelState();
 
   // 先淡出整个窗口，结束后再销毁；期间 reminderActive 保持 true，
   // 避免定时器在淡出过程中又触发新的提醒。
@@ -398,6 +663,7 @@ function finishReminder(action, snoozeMinutes) {
     reminderClosing = false;
     closingByUs = false;
     updateTray();
+    pushPanelState();
   });
 }
 
@@ -465,6 +731,7 @@ function tick() {
 
   // 暂停期间不计时
   if (st.pausedUntil && now < st.pausedUntil) {
+    pushPanelState();
     return;
   }
   if (st.pausedUntil && now >= st.pausedUntil && !st.nextRemindAt) {
@@ -480,7 +747,10 @@ function tick() {
     db.setState({ nextRemindAt: next });
   }
 
-  if (reminderActive) return;
+  if (reminderActive) {
+    pushPanelState();
+    return;
+  }
 
   if (now >= next) {
     const date = new Date(now);
@@ -489,11 +759,13 @@ function tick() {
     } else {
       triggerReminder();
     }
+    pushPanelState();
     return;
   }
 
   // 每 15 秒刷新一次托盘提示（避免每秒重建菜单）
   if (tickCounter % 15 === 0) updateTray();
+  pushPanelState();
 }
 
 /* ------------------------------------------------------------------ */
@@ -546,6 +818,12 @@ function registerIpc() {
     if (prev.autoLaunch !== saved.autoLaunch) {
       applyAutoLaunch(saved.autoLaunch);
     }
+    if (prev.panelVisible !== saved.panelVisible) {
+      applyPanelVisibility(saved.panelVisible);
+    }
+    if (prev.panelAlwaysOnTop !== saved.panelAlwaysOnTop) {
+      applyPanelAlwaysOnTop(saved.panelAlwaysOnTop);
+    }
 
     // 间隔变化后，重新安排下一次提醒（保持“从现在开始计时”的直觉）
     const st = db.getState();
@@ -557,7 +835,9 @@ function registerIpc() {
     }
 
     broadcastConfig();
+    updateTray();
     refreshSettingsWindow();
+    pushPanelState();
     return saved;
   });
 
@@ -573,6 +853,13 @@ function registerIpc() {
     const action = payload && payload.action;
     const snooze = payload && payload.snoozeMinutes;
     finishReminder(action, snooze);
+    return true;
+  });
+
+  ipcMain.handle('panel:state', () => buildPanelState());
+
+  ipcMain.handle('panel:reset-position', () => {
+    resetPanelPosition();
     return true;
   });
 
@@ -629,7 +916,17 @@ if (!gotLock) {
     // 开机自启状态同步
     applyAutoLaunch(db.getConfig().autoLaunch);
 
+    // 桌面常驻悬浮面板（隐藏状态由配置持久化）
+    if (db.getConfig().panelVisible) {
+      createPanelWindow();
+    }
+
     tickTimer = setInterval(tick, 1000);
+
+    // 显示器变化时把面板校正回可见区域
+    screen.on('display-added', repositionPanelForDisplays);
+    screen.on('display-removed', repositionPanelForDisplays);
+    screen.on('display-metrics-changed', repositionPanelForDisplays);
 
     // 休眠唤醒后立即检查一次（补发错过的提醒）
     powerMonitor.on('resume', () => {
@@ -658,5 +955,7 @@ if (!gotLock) {
     isQuitting = true;
     if (tickTimer) clearInterval(tickTimer);
     if (autoCloseTimer) clearTimeout(autoCloseTimer);
+    if (panelMoveTimer) clearTimeout(panelMoveTimer);
+    if (panelWindow && !panelWindow.isDestroyed()) panelWindow.destroy();
   });
 }

@@ -465,6 +465,18 @@ input[type="range"] {
   background: #ffffff;
 }
 
+.btn.small {
+  min-width: 0;
+  height: 36px;
+  padding: 0 18px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.btn.small:hover {
+  transform: none;
+}
+
 /* ------------------------------ 提示条 ------------------------------ */
 
 .toast {

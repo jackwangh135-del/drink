@@ -14,7 +14,11 @@ const DEFAULT_CONFIG = {
   multiMonitor: 'primary', // 'primary' | 'all'
   autoLaunch: false,
   dailyGoal: 8,
-  snoozeMinutes: 10
+  snoozeMinutes: 10,
+  panelVisible: true,
+  panelAlwaysOnTop: true,
+  panelX: null,
+  panelY: null
 };
 
 let dataDir = '';

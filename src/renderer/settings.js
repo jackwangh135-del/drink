@@ -11,7 +11,9 @@ const DEFAULTS = {
   multiMonitor: 'primary',
   autoLaunch: false,
   dailyGoal: 8,
-  snoozeMinutes: 10
+  snoozeMinutes: 10,
+  panelVisible: true,
+  panelAlwaysOnTop: true
 };
 
 const $ = (id) => document.getElementById(id);
@@ -30,6 +32,9 @@ const els = {
   dndEnd: $('dndEnd'),
   dndRow: $('dndRow'),
   autoLaunch: $('autoLaunch'),
+  panelVisible: $('panelVisible'),
+  panelAlwaysOnTop: $('panelAlwaysOnTop'),
+  resetPanelBtn: $('resetPanelBtn'),
   testBtn: $('testBtn'),
   resetBtn: $('resetBtn'),
   saveBtn: $('saveBtn'),
@@ -64,6 +69,8 @@ function applyConfig(cfg) {
   els.dndStart.value = cfg.dndStart;
   els.dndEnd.value = cfg.dndEnd;
   els.autoLaunch.checked = !!cfg.autoLaunch;
+  els.panelVisible.checked = !!cfg.panelVisible;
+  els.panelAlwaysOnTop.checked = !!cfg.panelAlwaysOnTop;
 
   const radio = document.querySelector(
     `input[name="multiMonitor"][value="${cfg.multiMonitor === 'all' ? 'all' : 'primary'}"]`
@@ -95,7 +102,9 @@ function collectConfig() {
     dndStart: els.dndStart.value || DEFAULTS.dndStart,
     dndEnd: els.dndEnd.value || DEFAULTS.dndEnd,
     multiMonitor: multi ? multi.value : 'primary',
-    autoLaunch: els.autoLaunch.checked
+    autoLaunch: els.autoLaunch.checked,
+    panelVisible: els.panelVisible.checked,
+    panelAlwaysOnTop: els.panelAlwaysOnTop.checked
   };
 }
 
@@ -201,6 +210,15 @@ els.testBtn.addEventListener('click', async () => {
     showToast('预览即将出现～');
   } catch (e) {
     showToast('预览失败');
+  }
+});
+
+els.resetPanelBtn.addEventListener('click', async () => {
+  try {
+    await window.drinkAPI.resetPanelPosition();
+    showToast('悬浮面板已回到右上角');
+  } catch (e) {
+    showToast('重置面板位置失败');
   }
 });
 

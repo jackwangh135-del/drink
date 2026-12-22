@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('drinkAPI', {
   saveConfig: (cfg) => ipcRenderer.invoke('config:save', cfg),
   getStats: () => ipcRenderer.invoke('stats:get'),
   testReminder: () => ipcRenderer.invoke('reminder:test'),
+  getPanelState: () => ipcRenderer.invoke('panel:state'),
+  resetPanelPosition: () => ipcRenderer.invoke('panel:reset-position'),
   openSettings: () => ipcRenderer.invoke('app:open-settings'),
   closeSettings: () => ipcRenderer.invoke('settings:close'),
   quit: () => ipcRenderer.invoke('app:quit'),
@@ -17,5 +19,8 @@ contextBridge.exposeInMainWorld('drinkAPI', {
   },
   onStatsUpdated: (cb) => {
     ipcRenderer.on('stats:updated', () => cb());
+  },
+  onPanelState: (cb) => {
+    ipcRenderer.on('panel:state', (_e, state) => cb(state));
   }
 });
